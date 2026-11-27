@@ -4,7 +4,11 @@ After=systemd-udevd.service
 
 [Service]
 ExecStart=/usr/local/bin/poor-mans-kvm -configLocation="/etc/poormanskvm/config.json"
-Restart=on-failure
+# A system service has no HOME, so ddcutil finds nowhere for its dynamic sleep cache and logs an
+# error on every call; systemd creates /var/cache/poor-mans-kvm.
+CacheDirectory=poor-mans-kvm
+Environment=XDG_CACHE_HOME=/var/cache/poor-mans-kvm
+Restart=always
 RestartSec=5
 
 [Install]

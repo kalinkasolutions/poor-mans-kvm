@@ -6,7 +6,6 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
-	"time"
 )
 
 // writeTempScript creates an executable shell script that prints output and returns its path.
@@ -226,9 +225,7 @@ func TestChangeMonitorInput_Parallel(t *testing.T) {
 	}
 	app.changeMonitorInput(true)
 
-	// goroutines are detached; give them time to complete
-	time.Sleep(200 * time.Millisecond)
-
+	// changeMonitorInput waits for its goroutines, so results are ready on return
 	lines := readCapturedLines(t, capture)
 	if len(lines) != 2 {
 		t.Fatalf("expected 2 ddcutil invocations, got %d: %v", len(lines), lines)
@@ -239,6 +236,20 @@ func TestChangeMonitorInput_Parallel(t *testing.T) {
 	}
 	if !got["--bus 5 setvcp 0x60 0x21"] {
 		t.Error("missing invocation for monitor 2: --bus 5 setvcp 0x60 0x21")
+	}
+}
+
+// watch must never return nil: if it stops watching, the service can no longer
+// switch inputs and systemd has to restart it.
+func TestWatch_ErrorsWhenMonitorExits(t *testing.T) {
+	app := &App{
+		lsusb:   writeTempScript(t, "Bus 001 Device 001: ID 1d6b:0002 Linux Foundation\n"),
+		udevadm: writeTempScript(t, ""),
+		ddcutil: "echo",
+		config:  Config{DeviceID: "1234:5678"},
+	}
+	if err := app.watch(); err == nil {
+		t.Error("expected an error when udev monitor exits, got nil")
 	}
 }
 
